@@ -3794,7 +3794,12 @@ public:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
+            // Skip unused bytes, which must be in the buffer
+            if ((end_ - offset_) < (member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
             offset_ += (member_size - diff);
         }
         else
@@ -3839,7 +3844,12 @@ public:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
+            // Skip unused bytes, which must be in the buffer
+            if ((end_ - offset_) < (member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
             offset_ += (member_size - diff);
         }
         else
@@ -4261,7 +4271,12 @@ private:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
+            // Skip unused bytes, which must be in the buffer
+            if ((end_ - offset_) < (member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
             offset_ += (member_size - diff);
         }
         else
@@ -4306,7 +4321,12 @@ private:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
+            // Skip unused bytes, which must be in the buffer
+            if ((end_ - offset_) < (member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
             offset_ += (member_size - diff);
         }
         else

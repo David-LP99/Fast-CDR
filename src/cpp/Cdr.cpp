@@ -301,6 +301,11 @@ Cdr& Cdr::read_encapsulation()
 
                 if (0 == alignment)
                 {
+                    // The padding bytes must be in the buffer
+                    if ((end_ - offset_) < option_align)
+                    {
+                        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                    }
                     end_ -= option_align;
                 }
             }
@@ -3065,7 +3070,13 @@ bool Cdr::xcdr1_deserialize_member_header(
         Cdr::state& current_state)
 {
     bool ret_value = true;
-    make_alignment(alignment(4));
+    // The alignment bytes must be in the buffer
+    const std::size_t align = alignment(4);
+    if ((end_ - offset_) < align)
+    {
+        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+    make_alignment(align);
     std::uint16_t flags_and_member_id = 0;
     deserialize_framing(flags_and_member_id);
     member_id.must_understand = (flags_and_member_id & 0x4000);
@@ -3753,7 +3764,11 @@ Cdr& Cdr::xcdr1_deserialize_type(
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
+            // Skip unused bytes, which must be in the buffer
+            if ((end_ - offset_) < (member_size - diff))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
             offset_ += (member_size - diff);
         }
     }
