@@ -568,6 +568,44 @@ TEST(CDRTests, DDSEncapsulation)
     }
 }
 
+TEST(CDRTests, DDSEncapsulationTruncatedOptionAlignment)
+{
+    // An encapsulation header that requests trailing alignment padding on a buffer
+    // where it doesn't fit cannot move end_ before the read cursor
+    for (eprosima::fastcdr::Cdr::Endianness endianness : { eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                                                           eprosima::fastcdr::Cdr::LITTLE_ENDIANNESS })
+    {
+        const char endianness_char = static_cast<char>(EncodingAlgorithmFlag::PLAIN_CDR | endianness);
+
+        for (uint8_t padding = 1; padding <= 3; ++padding)
+        {
+            // 4-byte header only: PLAIN_CDR and padding bytes of padding added, but no payload after
+            // the header, so read_encapsulation must throw NotEnoughMemoryException
+            char encapsulation4[4]{ 0, endianness_char, 0, static_cast<char>(padding) };
+            eprosima::fastcdr::FastBuffer buffer4(encapsulation4, sizeof(encapsulation4));
+            eprosima::fastcdr::Cdr cdr4(buffer4, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
+                    eprosima::fastcdr::CdrVersion::DDS_CDR);
+            EXPECT_THROW(cdr4.read_encapsulation(), eprosima::fastcdr::exception::NotEnoughMemoryException);
+
+            // Same header, but the buffer is long enough to hold the padding, read_encapsulation
+            // must succeed and move end_ to padding bytes before the end of the buffer
+            char encapsulation8[8]{ 0, endianness_char, 0, static_cast<char>(padding), 0, 0, 0, 0 };
+            eprosima::fastcdr::FastBuffer buffer8(encapsulation8, sizeof(encapsulation8));
+            eprosima::fastcdr::Cdr cdr8(buffer8, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
+                    eprosima::fastcdr::CdrVersion::DDS_CDR);
+            ASSERT_NO_THROW(cdr8.read_encapsulation());
+
+            // There should be enough space to read 4 - padding octets
+            uint8_t octet {0};
+            for (uint8_t i = 0; i < 4 - padding; ++i)
+            {
+                EXPECT_NO_THROW(cdr8 >> octet);
+            }
+            EXPECT_THROW(cdr8 >> octet, eprosima::fastcdr::exception::NotEnoughMemoryException);
+        }
+    }
+}
+
 TEST(CDRTests, CorbaEncapsulation)
 {
     char encapsulation[1]{ 0 };
