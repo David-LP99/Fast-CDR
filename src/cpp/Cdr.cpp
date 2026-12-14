@@ -3858,6 +3858,10 @@ Cdr& Cdr::xcdr2_deserialize_type(
             {
                 ++next_member_id_.id;
             }
+            if (offset_ - current_state.offset_ > dheader)
+            {
+                throw BadParamException("Member size greater than size specified by DHEADER");
+            }
             std::size_t jump_size = dheader - (offset_ - current_state.offset_);
             if (!skip(jump_size))
             {
