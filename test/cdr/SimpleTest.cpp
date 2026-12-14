@@ -7587,3 +7587,37 @@ TEST(FastCDRTests, EmptyStringSerializationSize)
         });
     EXPECT_EQ(cdr_ser.get_serialized_data_length(), 5u);
 }
+
+TEST(CDRTests, LongDoubleNotEnoughMemory)
+{
+    // A long double is always encoded in 16 bytes, even on platforms where it is stored in 8 bytes.
+    char buffer[8] {0};
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer);
+    long double value {0};
+    EXPECT_THROW(cdr >> value, NotEnoughMemoryException);
+}
+
+#if !FASTCDR_DISABLE_WSTRINGS
+TEST(CDRTests, WStringLengthOverflow)
+{
+    // A length of 0x80000001 characters overflows to 2 bytes when computed as a 32-bit value, but the buffer only
+    // holds 1 character. It must be refused even when trimming the string to that 1 character.
+    char buffer[] {0x01, 0x00, 0x00, static_cast<char>(0x80), 0x41, 0x00};
+
+    {
+        FastBuffer fast_buffer(buffer, sizeof(buffer));
+        Cdr cdr(fast_buffer, Cdr::LITTLE_ENDIANNESS);
+        std::wstring value;
+        EXPECT_THROW(cdr.deserialize(value, CdrTryConstructFlag::TRIM, 1), NotEnoughMemoryException);
+    }
+
+    {
+        FastBuffer fast_buffer(buffer, sizeof(buffer));
+        Cdr cdr(fast_buffer, Cdr::LITTLE_ENDIANNESS);
+        wchar_t* value {nullptr};
+        EXPECT_THROW(cdr.deserialize(value, CdrTryConstructFlag::TRIM, 1), NotEnoughMemoryException);
+        free(value);
+    }
+}
+#endif // if !FASTCDR_DISABLE_WSTRINGS
