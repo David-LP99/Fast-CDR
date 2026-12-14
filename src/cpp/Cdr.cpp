@@ -1605,7 +1605,8 @@ Cdr& Cdr::deserialize(
         long double& ldouble_t)
 {
     std::size_t align = alignment(align64_);
-    std::size_t size_aligned = sizeof(ldouble_t) + align;
+    // Fix for Windows ( long doubles only store 8 bytes )
+    std::size_t size_aligned = 16 + align;
 
     if ((end_ - offset_) >= size_aligned)
     {
