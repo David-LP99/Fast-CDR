@@ -39,6 +39,7 @@ constexpr std::uint16_t PID_EXTENDED = 0x3F01;
 constexpr std::uint16_t PID_EXTENDED_LENGTH = 0x8;
 constexpr std::uint16_t PID_SENTINEL = 0x3F02;
 constexpr std::uint16_t PID_SENTINEL_LENGTH = 0x0;
+constexpr std::uint16_t PID_IGNORE = 0x3F03;
 
 constexpr std::uint8_t operator ""_8u(
         unsigned long long int value)
@@ -3071,18 +3072,33 @@ bool Cdr::xcdr1_deserialize_member_header(
         Cdr::state& current_state)
 {
     bool ret_value = true;
-    // The alignment bytes must be in the buffer
-    const std::size_t align = alignment(4);
-    if ((end_ - offset_) < align)
-    {
-        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-    }
-    make_alignment(align);
-    std::uint16_t flags_and_member_id = 0;
-    deserialize_framing(flags_and_member_id);
-    member_id.must_understand = (flags_and_member_id & 0x4000);
-    std::uint16_t id = (flags_and_member_id & 0x3FFF);
+    std::uint16_t id = 0;
 
+    // Parameters with PID_IGNORE must be skipped
+    do
+    {
+        // The alignment bytes must be in the buffer
+        const std::size_t align = alignment(4);
+        if ((end_ - offset_) < align)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        make_alignment(align);
+        std::uint16_t flags_and_member_id = 0;
+        deserialize_framing(flags_and_member_id);
+        member_id.must_understand = (flags_and_member_id & 0x4000);
+        id = (flags_and_member_id & 0x3FFF);
+
+        if (PID_IGNORE == id)
+        {
+            std::uint16_t size = 0;
+            deserialize_framing(size);
+            if (!skip(size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
+        }
+    } while (PID_IGNORE == id);
 
     if (PID_EXTENDED > id)
     {
@@ -3118,6 +3134,11 @@ bool Cdr::xcdr1_deserialize_member_header(
         }
         current_state.member_size_ = size;
         ret_value = false;
+    }
+    else
+    {
+        // Member identifiers from 0x3F04 to 0x3FFF are reserved for future use
+        throw BadParamException("Reserved member identifier");
     }
 
     return ret_value;
