@@ -302,6 +302,35 @@ TEST(XCdrv2PLTest, exception_long_header)
     //}
 }
 
+/*!
+ * @test Test an appendable structure whose member ends beyond the size given by its DHEADER.
+ * @code{.idl}
+ * @appendable
+ * struct AppendableStruct
+ * {
+ *     long value;
+ * };
+ * @endcode
+ */
+TEST(XCdrv2Test, delimit_member_beyond_dheader)
+{
+    char buffer[] {
+        0x00, 0x09, 0x00, 0x00, // Encapsulation (DELIMIT_CDR2, little endian)
+        0x02, 0x00, 0x00, 0x00, // DHEADER: 2 bytes, but the long needs 4
+        0x2A, 0x00, 0x00, 0x00  // long
+    };
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::DEFAULT_ENDIAN, CdrVersion::XCDRv2);
+    cdr.read_encapsulation();
+    int32_t value {0};
+    EXPECT_THROW(cdr.deserialize_type(EncodingAlgorithmFlag::DELIMIT_CDR2,
+            [&](Cdr& cdr_inner, const MemberId&) -> bool
+            {
+                cdr_inner >> value;
+                return true;
+            }), exception::BadParamException);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     XCdrTest,
     XCdrv2Test,
