@@ -1131,6 +1131,85 @@ TEST(XCdrTest, mutable_unknown_member_size_beyond_buffer_end)
 }
 
 /*!
+ * @test Test an exception is thrown when a member header of a mutable structure uses a reserved member identifier.
+ * Member identifiers from 0x3F01 to 0x3FFF are reserved. PID_EXTENDED (0x3F01), PID_SENTINEL (0x3F02) and PID_IGNORE
+ * (0x3F03) are valid, and the rest are reserved for future use.
+ * @code{.idl}
+ * @mutable
+ * struct MutableLong
+ * {
+ *     long value;
+ * };
+ * @endcode
+ */
+TEST(XCdrTest, mutable_reserved_member_id)
+{
+    for (uint8_t lowerByteID : {uint8_t{0x04}, uint8_t{0xFF}})
+    {
+        char buffer[] {
+            0x00, 0x03, 0x00, 0x00, // Encapsulation (PL_CDR, little endian)
+            static_cast<char>(lowerByteID), 0x3F, 0x04, 0x00, // ShortMemberHeader (ID 0x3F04 or 0x3FFF, size 4)
+            0x2A, 0x00, 0x00, 0x00, // Member data
+            0x02, 0x3F, 0x00, 0x00  // Sentinel
+        };
+        FastBuffer fast_buffer(buffer, sizeof(buffer));
+        Cdr cdr(fast_buffer, Cdr::DEFAULT_ENDIAN, CdrVersion::XCDRv1);
+        cdr.read_encapsulation();
+        int32_t value {0};
+        EXPECT_THROW(cdr.deserialize_type(EncodingAlgorithmFlag::PL_CDR,
+                [&](Cdr& cdr_inner, const MemberId& mid) -> bool
+                {
+                    if (0 != mid.id)
+                    {
+                        return false;
+                    }
+                    cdr_inner >> value;
+                    return true;
+                }), exception::BadParamException);
+    }
+}
+
+/*!
+ * @test Test a parameter with PID_IGNORE (0x3F03) inside a mutable structure is skipped.
+ * The ignored parameter contains bytes that would be decoded as member 0 if it were not skipped.
+ * @code{.idl}
+ * @mutable
+ * struct MutableLong
+ * {
+ *     long value;
+ * };
+ * @endcode
+ */
+TEST(XCdrTest, mutable_ignored_member)
+{
+    char buffer[] {
+        0x00, 0x03, 0x00, 0x00, // Encapsulation (PL_CDR, little endian)
+        0x00, 0x00, 0x04, 0x00, // ShortMemberHeader (id 0, size 4)
+        0x2A, 0x00, 0x00, 0x00, // Member data
+        0x03, 0x3F, 0x08, 0x00, // ShortMemberHeader (PID_IGNORE, size 8)
+        0x00, 0x00, 0x04, 0x00, // Ignored data
+        0x07, 0x00, 0x00, 0x00, // Ignored data
+        0x02, 0x3F, 0x00, 0x00  // Sentinel
+    };
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::DEFAULT_ENDIAN, CdrVersion::XCDRv1);
+    cdr.read_encapsulation();
+    int32_t value {0};
+    EXPECT_NO_THROW(cdr.deserialize_type(EncodingAlgorithmFlag::PL_CDR,
+            [&](Cdr& cdr_inner, const MemberId& mid) -> bool
+            {
+                if (0 != mid.id)
+                {
+                    return false;
+                }
+                cdr_inner >> value;
+                return true;
+            }));
+    EXPECT_EQ(value, 42);
+    EXPECT_EQ(cdr.get_serialized_data_length(), sizeof(buffer));
+}
+
+/*!
  * @test Test an exception is thrown when the member size provided by the member header of an optional member of a
  * final structure is greater than the remaining bytes in the buffer. Skipping the unused bytes of the optional member
  * must not move the read cursor past the end of the buffer.
