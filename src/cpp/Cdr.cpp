@@ -1783,7 +1783,7 @@ Cdr& Cdr::deserialize(
         string_t = nullptr;
         return *this;
     }
-    else if ((end_ - offset_) >= (length * 2))
+    else if ((end_ - offset_) / 2 >= length)
     {
         // Save last datasize.
         last_data_size_ = sizeof(std::uint16_t);
@@ -1797,7 +1797,7 @@ Cdr& Cdr::deserialize(
         }
         else
         {
-            offset_ += length * 2;
+            offset_ += static_cast<std::size_t>(length) * 2;
         }
 
         return *this;
@@ -1892,7 +1892,7 @@ Cdr& Cdr::deserialize(
         string_t = nullptr;
         return *this;
     }
-    else if ((end_ - offset_) >= (length * 2))
+    else if ((end_ - offset_) / 2 >= length)
     {
         std::uint32_t length_to_read {length};
 
@@ -1925,11 +1925,11 @@ Cdr& Cdr::deserialize(
 
             deserialize_array(string_t, length_to_read);
 
-            offset_ += (length - length_to_read) * 2;
+            offset_ += static_cast<std::size_t>(length - length_to_read) * 2;
         }
         else
         {
-            offset_ += length * 2;
+            offset_ += static_cast<std::size_t>(length) * 2;
         }
 
         return *this;
@@ -2035,13 +2035,13 @@ const std::wstring Cdr::read_wstring(
     state state_(*this);
 
     deserialize_framing(read_length);
-    std::uint32_t bytes_length = read_length * 2;
 
-    if (bytes_length == 0)
+    // Use read_length instead of the bytes length to avoid overflow.
+    if (read_length == 0)
     {
         return ret_value;
     }
-    else if ((end_ - offset_) >= bytes_length)
+    else if (read_length <= (end_ - offset_) / 2)
     {
         std::uint32_t length_to_read {read_length};
 
@@ -2081,11 +2081,11 @@ const std::wstring Cdr::read_wstring(
                     ret_value.erase(length);
                 }
             }
-            offset_ += (read_length - length_to_read) * 2;
+            offset_ += static_cast<std::size_t>(read_length - length_to_read) * 2;
         }
         else
         {
-            offset_ += bytes_length;
+            offset_ += static_cast<std::size_t>(read_length) * 2;
         }
         return ret_value;
     }
