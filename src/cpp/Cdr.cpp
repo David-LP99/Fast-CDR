@@ -3671,7 +3671,13 @@ void Cdr::xcdr2_deserialize_member_header(
     {
         std::uint32_t size = 0;
         deserialize_framing(size);
-        current_state.member_size_ = 4 + (size * (5 == lc ? 1 : (6 == lc ? 4 : 8)));
+        const std::uint32_t multiplier {5 == lc ? 1u : (6 == lc ? 4u : 8u)};
+        // The elements must be in the buffer
+        if ((end_ - offset_) / multiplier < size)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        current_state.member_size_ = 4 + (size * multiplier);
         current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER; // Avoid take into account DHEADER after.
         offset_ -= sizeof(std::uint32_t);
     }
