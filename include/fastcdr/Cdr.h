@@ -2532,7 +2532,7 @@ public:
             if (offset_ - offset < dheader)
             {
                 std::uint32_t remaining_bytes = dheader - static_cast<std::uint32_t>(offset_ - offset);
-                if (!jump(remaining_bytes))
+                if (!skip(remaining_bytes))
                 {
                     set_state(state_before_error);
                     throw exception::NotEnoughMemoryException(
@@ -2868,7 +2868,7 @@ public:
             if (offset_ - offset < dheader)
             {
                 std::uint32_t remaining_bytes = dheader - static_cast<std::uint32_t>(offset_ - offset);
-                if (!jump(remaining_bytes))
+                if (!skip(remaining_bytes))
                 {
                     set_state(state_before_error);
                     throw exception::NotEnoughMemoryException(
@@ -3795,12 +3795,11 @@ public:
             }
 
             // Skip unused bytes, which must be in the buffer
-            if ((end_ - offset_) < (member_size - diff))
+            if (!skip(member_size - diff))
             {
                 throw exception::NotEnoughMemoryException(
                           exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
-            offset_ += (member_size - diff);
         }
         else
         {
@@ -3845,12 +3844,11 @@ public:
             }
 
             // Skip unused bytes, which must be in the buffer
-            if ((end_ - offset_) < (member_size - diff))
+            if (!skip(member_size - diff))
             {
                 throw exception::NotEnoughMemoryException(
                           exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
-            offset_ += (member_size - diff);
         }
         else
         {
@@ -4272,12 +4270,11 @@ private:
             }
 
             // Skip unused bytes, which must be in the buffer
-            if ((end_ - offset_) < (member_size - diff))
+            if (!skip(member_size - diff))
             {
                 throw exception::NotEnoughMemoryException(
                           exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
-            offset_ += (member_size - diff);
         }
         else
         {
@@ -4322,12 +4319,11 @@ private:
             }
 
             // Skip unused bytes, which must be in the buffer
-            if ((end_ - offset_) < (member_size - diff))
+            if (!skip(member_size - diff))
             {
                 throw exception::NotEnoughMemoryException(
                           exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
-            offset_ += (member_size - diff);
         }
         else
         {
@@ -4534,6 +4530,23 @@ private:
     {
         offset_ += align;
         last_data_size_ = 0;
+    }
+
+    /*!
+     * @brief Moves the read position forward when decoding. Unlike jump(), it never resizes the buffer.
+     * @param num_bytes The number of bytes to be skipped.
+     * @return false if there are not enough bytes in the buffer.
+     */
+    inline bool skip(
+            std::size_t num_bytes)
+    {
+        if ((end_ - offset_) < num_bytes)
+        {
+            return false;
+        }
+        offset_ += num_bytes;
+        last_data_size_ = 0;
+        return true;
     }
 
     /*!

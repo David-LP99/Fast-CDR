@@ -3753,7 +3753,10 @@ Cdr& Cdr::xcdr1_deserialize_type(
                 }
                 else
                 {
-                    jump(current_state.member_size_);
+                    if (!skip(current_state.member_size_))
+                    {
+                        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                    }
                 }
             }
 
@@ -3766,11 +3769,10 @@ Cdr& Cdr::xcdr1_deserialize_type(
             }
 
             // Skip unused bytes, which must be in the buffer
-            if ((end_ - offset_) < (member_size - diff))
+            if (!skip(member_size - diff))
             {
                 throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
-            offset_ += (member_size - diff);
         }
     }
     else
@@ -3827,7 +3829,10 @@ Cdr& Cdr::xcdr2_deserialize_type(
                     }
                     else
                     {
-                        jump(current_state.member_size_);
+                        if (!skip(current_state.member_size_))
+                        {
+                            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                        }
                     }
                 }
 
@@ -3854,7 +3859,10 @@ Cdr& Cdr::xcdr2_deserialize_type(
                 ++next_member_id_.id;
             }
             std::size_t jump_size = dheader - (offset_ - current_state.offset_);
-            jump(jump_size);
+            if (!skip(jump_size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
 
             next_member_id_ = current_state.next_member_id_;
         }
